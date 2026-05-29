@@ -1,0 +1,36 @@
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: adaptive-concurrency
+spec:
+  workloadSelector:
+    labels:
+      app: httpbin
+  configPatches:
+  - applyTo: HTTP_FILTER
+    match:
+      context: SIDECAR_INBOUND
+      listener:
+        filterChain:
+          filter:
+            name: envoy.filters.network.http_connection_manager
+            subFilter:
+              name: envoy.filters.http.router
+    patch:
+      operation: INSERT_BEFORE
+      value:
+        name: envoy.filters.http.adaptive_concurrency
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.http.adaptive_concurrency.v3.AdaptiveConcurrency
+          gradient_controller_config:
+            sample_aggregate_percentile:
+              value: 90
+            concurrency_limit_params:
+              max_concurrency_limit: 1000
+              concurrency_update_interval: 0.1s
+            min_rtt_calc_params:
+              interval: 30s
+              request_count: 50
+          enabled:
+            default_value: true
+            runtime_key: "adaptive_concurrency.enabled"
